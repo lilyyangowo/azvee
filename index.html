@@ -262,7 +262,18 @@
     function renderTodayStats() {
       const st = getCallStats();
       document.getElementById('today-summary-text').textContent =
-        `工作天 ${st.totalDays} 天（剩 ${st.leftDays} 天）｜總目標 ${st.totalTarget} 次（已做 ${st.totalDone} / 剩 ${st.totalLeft}）`; document.getElementById('today-daily-pace').textContent = `日均目標 ${st.dailyAvg.toFixed(1)} 位 ｜ 剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`; }  function updateSplitPreview() { const amtInput = document.getElementById('shared-invoice-amount'); const previewEl = document.getElementById('shared-split-preview'); const amt = parseFloat(amtInput.value); const count = selectedDoctorIds.size; if (!isNaN(amt) && amt > 0 && count > 0) { previewEl.textContent = `均攤約 $${Math.round(amt / count).toLocaleString()} / 人`;
+        `工作天 ${st.totalDays} 天（剩 ${st.leftDays} 天）｜總目標 ${st.totalTarget} 次（已做 ${st.totalDone} / 剩 ${st.totalLeft}）`;
+      document.getElementById('today-daily-pace').textContent =
+        `日均目標 ${st.dailyAvg.toFixed(1)} 位 ｜ 剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
+    }
+
+    function updateSplitPreview() {
+      const amtInput = document.getElementById('shared-invoice-amount');
+      const previewEl = document.getElementById('shared-split-preview');
+      const amt = parseFloat(amtInput.value);
+      const count = selectedDoctorIds.size;
+      if (!isNaN(amt) && amt > 0 && count > 0) {
+        previewEl.textContent = `均攤約 $${Math.round(amt / count).toLocaleString()} / 人`;
       } else {
         previewEl.textContent = '';
       }
@@ -367,7 +378,33 @@
       }
       const rawAmt = document.getElementById('shared-invoice-amount').value.trim();
       const invoiceAmount = rawAmt !== '' && !isNaN(Number(rawAmt)) ? Number(rawAmt) : null;
-      const groupId = invoiceAmount !== null ? `INV-${date.replace(/-/g, '')}-${Date.now().toString().slice(-4)}` : '';  let added = 0; selectedDoctorIds.forEach(docId => { const doc = doctors.find(d => d.id === docId); if (!doc) return; const dup = logs.some(l => l.date === date && l.doctorId === docId); if (!dup) { logs.push({ id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), date, doctorId: doc.id, hospital: doc.hospital, name: doc.name, grade: doc.grade, concurDone: false, invoiceAmount, invoiceGroupId: groupId }); added++; } }); document.getElementById('shared-invoice-amount').value = ''; saveData(); renderTodayStats(); renderRecommendations(); alert(`已成功儲存 ${added} 筆 ${date} 的拜訪紀錄！${invoiceAmount !== null ? `\n（已綁定發票總金額：TWD ${invoiceAmount.toLocaleString()}）` : ''}`);
+      const groupId = invoiceAmount !== null ? `INV-${date.replace(/-/g, '')}-${Date.now().toString().slice(-4)}` : '';
+
+      let added = 0;
+      selectedDoctorIds.forEach(docId => {
+        const doc = doctors.find(d => d.id === docId);
+        if (!doc) return;
+        const dup = logs.some(l => l.date === date && l.doctorId === docId);
+        if (!dup) {
+          logs.push({
+            id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            date,
+            doctorId: doc.id,
+            hospital: doc.hospital,
+            name: doc.name,
+            grade: doc.grade,
+            concurDone: false,
+            invoiceAmount,
+            invoiceGroupId: groupId
+          });
+          added++;
+        }
+      });
+      document.getElementById('shared-invoice-amount').value = '';
+      saveData();
+      renderTodayStats();
+      renderRecommendations();
+      alert(`已成功儲存 ${added} 筆 ${date} 的拜訪紀錄！${invoiceAmount !== null ? `\n（已綁定發票總金額：TWD ${invoiceAmount.toLocaleString()}）` : ''}`);
     }
 
     function renderDashboard() {
@@ -376,7 +413,8 @@
       const st = getCallStats();
       document.getElementById('stat-total-target').textContent = st.totalTarget;
       document.getElementById('stat-total-done-left').textContent = `已完成 ${st.totalDone} / 剩餘 ${st.totalLeft}`;
-      document.getElementById('stat-daily-avg').textContent = `${st.dailyAvg.toFixed(1)} 位`; document.getElementById('stat-daily-remain').textContent = `剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
+      document.getElementById('stat-daily-avg').textContent = `${st.dailyAvg.toFixed(1)} 位`;
+      document.getElementById('stat-daily-remain').textContent = `剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
 
       const gradeBox = document.getElementById('grade-progress-container');
       gradeBox.innerHTML = ['A', 'B', 'C'].map(g => {
@@ -557,7 +595,45 @@
         const gCount = l.invoiceGroupId ? (groupCounts[l.invoiceGroupId] || 1) : 1;
         const amt = l.invoiceAmount != null ? l.invoiceAmount : '';
         const splitAmt = l.invoiceAmount != null ? Math.round(l.invoiceAmount / gCount) : '';
-        return `${l.date},${l.hospital},${l.name},${l.grade},${(l.concurDone ?? l.veevaDone) ? '是' : '否'},${amt},${l.invoiceAmount != null ? gCount : ''},${splitAmt},${l.invoiceGroupId \vert{}\vert{} ''}`; }).join('\n'); const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Concur_拜訪對帳紀錄.csv`; a.click(); }  function downloadSampleExcel() { const sample = DEFAULT_DOCTORS.map(d => ({ 醫院: d.hospital, 科別: d.dept, 醫師姓名: d.name, 級數: d.grade, 本月目標次數: d.target })); const ws = XLSX.utils.json_to_sheet(sample); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '客戶名單'); XLSX.writeFile(wb, '客戶名單範例.xlsx'); }  function handleExcelUpload(event) { const file = event.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = function(e) { const data = new Uint8Array(e.target.result); const wb = XLSX.read(data, { type: 'array' }); const ws = wb.Sheets[wb.SheetNames[0]]; const rows = XLSX.utils.sheet_to_json(ws, { defval: '' }); const lines = rows.map(r => { const hospital = r['醫院'] \vert{}\vert{} r['hospital'] \vert{}\vert{} ''; const dept = r['科別'] \vert{}\vert{} r['dept'] \vert{}\vert{} ''; const name = r['醫師姓名'] \vert{}\vert{} r['醫師名'] \vert{}\vert{} r['name'] \vert{}\vert{} ''; const grade = (r['級數'] \vert{}\vert{} r['分級'] \vert{}\vert{} r['grade'] \vert{}\vert{} 'C').toString().toUpperCase(); const target = Number(r['本月目標次數'] \vert{}\vert{} r['目標次數'] \vert{}\vert{} r['target'] \vert{}\vert{} 1); return `${hospital},${dept},${name},${grade},${target}`;
+        return `${l.date},${l.hospital},${l.name},${l.grade},${(l.concurDone ?? l.veevaDone) ? '是' : '否'},${amt},${l.invoiceAmount != null ? gCount : ''},${splitAmt},${l.invoiceGroupId || ''}`;
+      }).join('\n');
+      const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Concur_拜訪對帳紀錄.csv`;
+      a.click();
+    }
+
+    function downloadSampleExcel() {
+      const sample = DEFAULT_DOCTORS.map(d => ({
+        醫院: d.hospital,
+        科別: d.dept,
+        醫師姓名: d.name,
+        級數: d.grade,
+        本月目標次數: d.target
+      }));
+      const ws = XLSX.utils.json_to_sheet(sample);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '客戶名單');
+      XLSX.writeFile(wb, '客戶名單範例.xlsx');
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        const lines = rows.map(r => {
+          const hospital = r['醫院'] || r['hospital'] || '';
+          const dept = r['科別'] || r['dept'] || '';
+          const name = r['醫師姓名'] || r['醫師名'] || r['name'] || '';
+          const grade = (r['級數'] || r['分級'] || r['grade'] || 'C').toString().toUpperCase();
+          const target = Number(r['本月目標次數'] || r['目標次數'] || r['target'] || 1);
+          return `${hospital},${dept},${name},${grade},${target}`;
         });
         document.getElementById('import-textarea').value = lines.join('\n');
       };
@@ -588,4 +664,27 @@
       const blob = new Blob([JSON.stringify({ doctors, logs, workDays }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `veeva_concur_
+      a.download = `veeva_concur_backup_${todayStr()}.json`;
+      a.click();
+    }
+
+    function resetMonthlyLogs() {
+      if (confirm('確定要清空本月所有拜訪紀錄嗎？（客戶名單與工作天數設定會保留）')) {
+        logs = [];
+        saveData();
+        renderTodayStats();
+        renderRecommendations();
+        renderDashboard();
+        alert('已清空本月拜訪紀錄！');
+      }
+    }
+
+    // Init
+    document.getElementById('visit-date').value = todayStr();
+    document.getElementById('shared-invoice-amount').addEventListener('input', updateSplitPreview);
+    populateHospitals();
+    renderTodayStats();
+    autoSelectDoctors();
+  </script>
+</body>
+</html>
