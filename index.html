@@ -210,4 +210,414 @@
       return d.toISOString().split('T')[0];
     }
 
-    function switchTab(tab)
+    function switchTab(tab) {
+      ['today', 'dashboard', 'export', 'manage'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
+      });
+      if (tab === 'today') {
+        renderTodayStats();
+        renderRecommendations();
+      }
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'export') renderConcurTable();
+    }
+
+    function getCallStats() {
+      const totalTarget = doctors.reduce((s, d) => s + Number(d.target || 0), 0);
+      const totalDone = logs.length;
+      const totalLeft = Math.max(0, totalTarget - totalDone);
+      const totalDays = Math.max(1, Number(workDays.total || 22));
+      const leftDays = Math.max(1, Number(workDays.left || 1));
+      return {
+        totalTarget,
+        totalDone,
+        totalLeft,
+        totalDays,
+        leftDays,
+        dailyAvg: (totalTarget / totalDays),
+        dailyRemain: (totalLeft / leftDays)
+      };
+    }
+
+    function saveWorkDays() {
+      workDays.total = Math.max(1, Number(document.getElementById('work-days-total').value || 22));
+      workDays.left = Math.max(1, Number(document.getElementById('work-days-left').value || 1));
+      saveData();
+      renderDashboard();
+      renderTodayStats();
+    }
+
+    function renderTodayStats() {
+      const st = getCallStats();
+      document.getElementById('today-summary-text').textContent =
+        `工作天 ${st.totalDays} 天（剩 ${st.leftDays} 天）｜總目標 ${st.totalTarget} 次（已做 ${st.totalDone} / 剩 ${st.totalLeft}）`;
+      document.getElementById('today-daily-pace').textContent =
+        `日均目標 ${st.dailyAvg.toFixed(1)} 位 ｜ 剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
+    }
+
+    function getDoctorDoneCount(docId) {
+      return logs.filter(l => l.doctorId === docId).length;
+    }
+
+    function getDoctorLastDate(docId) {
+      const dl = logs.filter(l => l.doctorId === docId).map(l => l.date).sort();
+      return dl.length ? dl[dl.length - 1] : '';
+    }
+
+    function populateHospitals() {
+      const hospitals = [...new Set(doctors.map(d => d.hospital))];
+      const sel = document.getElementById('visit-hospital');
+      const cur = sel.value;
+      sel.innerHTML = hospitals.map(h => `<option value="${h}">${h}</option>`).join('');
+      if (cur && hospitals.includes(cur)) sel.value = cur;
+
+      const btns = document.getElementById('hospital-quick-btns');
+      btns.innerHTML = hospitals.map(h => `
+        <button onclick="document.getElementById('visit-hospital').value='${h}'; autoSelectDoctors();"
+          class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-medium transition">${h}</button>
+      `).join('');
+    }
+
+    function getSortedDoctorsForHospital(hospital) {
+      const gradeRank = { A: 1, B: 2, C: 3 };
+      return doctors
+        .filter(d => d.hospital === hospital)
+        .map(d => {
+          const done = getDoctorDoneCount(d.id);
+          const rem = Math.max(0, d.target - done);
+          const last = getDoctorLastDate(d.id);
+          return { ...d, done, rem, last };
+        })
+        .sort((a, b) => {
+          if ((b.rem > 0) !== (a.rem > 0)) return b.rem > 0 ? 1 : -1;
+          if ((gradeRank[a.grade] || 9) !== (gradeRank[b.grade] || 9)) return (gradeRank[a.grade] || 9) - (gradeRank[b.grade] || 9);
+          if (b.rem !== a.rem) return b.rem - a.rem;
+          return (a.last || '0000-00-00').localeCompare(b.last || '0000-00-00');
+        });
+    }
+
+    function autoSelectDoctors() {
+      const hospital = document.getElementById('visit-hospital').value;
+      const count = Math.max(1, Number(document.getElementById('auto-pick-count').value || 5));
+      const list = getSortedDoctorsForHospital(hospital);
+      selectedDoctorIds = new Set(list.slice(0, count).map(d => d.id));
+      renderRecommendations();
+    }
+
+    function toggleDoctor(id) {
+      if (selectedDoctorIds.has(id)) selectedDoctorIds.delete(id);
+      else selectedDoctorIds.add(id);
+      renderRecommendations();
+    }
+
+    function renderRecommendations() {
+      const hospital = document.getElementById('visit-hospital').value;
+      const list = getSortedDoctorsForHospital(hospital);
+      const container = document.getElementById('doctor-recommend-list');
+      document.getElementById('selected-count-badge').textContent = `已選 ${selectedDoctorIds.size} 位`;
+
+      if (!list.length) {
+        container.innerHTML = `<p class="text-sm text-slate-500 py-4 text-center">此醫院尚無客戶資料</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(d => {
+        const checked = selectedDoctorIds.has(d.id);
+        const badgeColor = d.grade === 'A' ? 'bg-rose-100 text-rose-700' : d.grade === 'B' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-700';
+        return `
+          <label class="flex items-center justify-between py-3 px-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+            <div class="flex items-center gap-3">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleDoctor('${d.id}')" class="w-4 h-4 rounded text-blue-600" />
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-sm text-slate-900">${d.name}</span>
+                  <span class="text-[11px] font-bold px-1.5 py-0.5 rounded ${badgeColor}">${d.grade}</span>
+                  <span class="text-xs text-slate-500">${d.dept || ''}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">已完成 ${d.done}/${d.target} 次 · 上次拜訪：${d.last || '本月尚無'}</p>
+              </div>
+            </div>
+            <span class="text-xs font-semibold ${d.rem > 0 ? 'text-blue-600' : 'text-emerald-600'}">
+              ${d.rem > 0 ? '剩 ' + d.rem + ' 次' : '已達標'}
+            </span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function saveTodayCalls() {
+      const date = document.getElementById('visit-date').value || todayStr();
+      if (!selectedDoctorIds.size) {
+        alert('請先勾選至少一位醫師！');
+        return;
+      }
+      let added = 0;
+      selectedDoctorIds.forEach(docId => {
+        const doc = doctors.find(d => d.id === docId);
+        if (!doc) return;
+        const dup = logs.some(l => l.date === date && l.doctorId === docId);
+        if (!dup) {
+          logs.push({
+            id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            date,
+            doctorId: doc.id,
+            hospital: doc.hospital,
+            name: doc.name,
+            grade: doc.grade,
+            concurDone: false,
+            amount: ''
+          });
+          added++;
+        }
+      });
+      saveData();
+      renderTodayStats();
+      renderRecommendations();
+      alert(`已成功儲存 ${added} 筆 ${date} 的拜訪紀錄！`);
+    }
+
+    function renderDashboard() {
+      document.getElementById('work-days-total').value = workDays.total;
+      document.getElementById('work-days-left').value = workDays.left;
+      const st = getCallStats();
+      document.getElementById('stat-total-target').textContent = st.totalTarget;
+      document.getElementById('stat-total-done-left').textContent = `已完成 ${st.totalDone} / 剩餘 ${st.totalLeft}`;
+      document.getElementById('stat-daily-avg').textContent = `${st.dailyAvg.toFixed(1)} 位`;
+      document.getElementById('stat-daily-remain').textContent = `剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
+
+      const gradeBox = document.getElementById('grade-progress-container');
+      gradeBox.innerHTML = ['A', 'B', 'C'].map(g => {
+        const gDocs = doctors.filter(d => d.grade === g);
+        const target = gDocs.reduce((s, d) => s + Number(d.target || 0), 0);
+        const done = gDocs.reduce((s, d) => s + getDoctorDoneCount(d.id), 0);
+        const pct = target ? Math.min(100, Math.round((done / target) * 100)) : 0;
+        const barColor = g === 'A' ? 'bg-rose-500' : g === 'B' ? 'bg-amber-500' : 'bg-slate-500';
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span>${g} 級客戶（${gDocs.length} 位）</span>
+              <span>${done} / ${target} 次 (${pct}%)</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="${barColor} h-full rounded-full transition-all" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const onlyInc = document.getElementById('filter-incomplete-only').checked;
+      const rows = doctors.map(d => {
+        const done = getDoctorDoneCount(d.id);
+        return { ...d, done, rem: Math.max(0, d.target - done) };
+      }).filter(d => !onlyInc || d.rem > 0);
+
+      document.getElementById('dashboard-doctor-list').innerHTML = `
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500">
+              <th class="py-2 px-2">醫院</th>
+              <th class="py-2 px-2">科別</th>
+              <th class="py-2 px-2">醫師名</th>
+              <th class="py-2 px-2">級數</th>
+              <th class="py-2 px-2 text-right">進度</th>
+              <th class="py-2 px-2 text-right">剩餘</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(r => `
+              <tr>
+                <td class="py-2 px-2">${r.hospital}</td>
+                <td class="py-2 px-2 text-slate-500">${r.dept || '-'}</td>
+                <td class="py-2 px-2 font-medium">${r.name}</td>
+                <td class="py-2 px-2">${r.grade}</td>
+                <td class="py-2 px-2 text-right">${r.done}/${r.target}</td>
+                <td class="py-2 px-2 text-right font-semibold ${r.rem > 0 ? 'text-blue-600' : 'text-emerald-600'}">${r.rem}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function toggleConcurDone(logId) {
+      const log = logs.find(l => l.id === logId);
+      if (log) {
+        log.concurDone = !(log.concurDone ?? log.veevaDone ?? false);
+        saveData();
+        renderConcurTable();
+      }
+    }
+
+    function updateLogAmount(logId, value) {
+      const log = logs.find(l => l.id === logId);
+      if (log) {
+        log.amount = value === '' ? '' : Number(value);
+        saveData();
+      }
+    }
+
+    function deleteLog(logId) {
+      logs = logs.filter(l => l.id !== logId);
+      saveData();
+      renderConcurTable();
+      renderTodayStats();
+    }
+
+    function renderConcurTable() {
+      const sorted = [...logs].sort((a, b) => b.date.localeCompare(a.date));
+      const el = document.getElementById('concur-log-table');
+      if (!sorted.length) {
+        el.innerHTML = `<p class="text-xs text-slate-500 py-3">尚無拜訪紀錄</p>`;
+        return;
+      }
+      el.innerHTML = `
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-200 text-slate-500">
+              <th class="py-2 px-2 whitespace-nowrap">已入 Concur</th>
+              <th class="py-2 px-2 whitespace-nowrap">金額</th>
+              <th class="py-2 px-2 whitespace-nowrap">日期</th>
+              <th class="py-2 px-2 whitespace-nowrap">醫院</th>
+              <th class="py-2 px-2 whitespace-nowrap">醫師名</th>
+              <th class="py-2 px-2 whitespace-nowrap">級數</th>
+              <th class="py-2 px-2 text-right whitespace-nowrap">操作</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${sorted.map(l => {
+              const isDone = l.concurDone ?? l.veevaDone ?? false;
+              const amt = l.amount !== undefined && l.amount !== null ? l.amount : '';
+              return `
+              <tr class="${isDone ? 'bg-emerald-50/40 text-slate-500' : ''}">
+                <td class="py-2 px-2"><input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleConcurDone('${l.id}')" class="rounded text-emerald-600" /></td>
+                <td class="py-2 px-2">
+                  <input type="number" min="0" step="1" value="${amt}" placeholder="輸入金額"
+                    onchange="updateLogAmount('${l.id}', this.value)"
+                    oninput="updateLogAmount('${l.id}', this.value)"
+                    class="w-24 border border-slate-300 rounded px-2 py-1 text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                </td>
+                <td class="py-2 px-2 whitespace-nowrap">${l.date}</td>
+                <td class="py-2 px-2 whitespace-nowrap">${l.hospital}</td>
+                <td class="py-2 px-2 font-medium whitespace-nowrap ${isDone ? 'line-through' : 'text-slate-900'}">${l.name}</td>
+                <td class="py-2 px-2">${l.grade}</td>
+                <td class="py-2 px-2 text-right whitespace-nowrap"><button onclick="deleteLog('${l.id}')" class="text-red-500 hover:underline">刪除</button></td>
+              </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function exportConcurExcel() {
+      if (!logs.length) return alert('沒有可匯出的紀錄！');
+      const rows = logs.map(m => ({
+        日期: m.date,
+        醫院: m.hospital,
+        醫師名: m.name,
+        級數: m.grade,
+        已入Concur: (m.concurDone ?? m.veevaDone) ? '是' : '否',
+        金額: (m.amount !== undefined && m.amount !== null && m.amount !== '') ? Number(m.amount) : ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '拜訪對帳清單');
+      XLSX.writeFile(wb, `Concur_對帳清單_${todayStr()}.xlsx`);
+    }
+
+    function exportVeevaCsv() {
+      if (!logs.length) return alert('尚無紀錄');
+      const header = '日期,醫院,醫師名,級數,已入Concur,金額\n';
+      const body = logs.map(l => {
+        const amt = (l.amount !== undefined && l.amount !== null && l.amount !== '') ? l.amount : '';
+        return `${l.date},${l.hospital},${l.name},${l.grade},${(l.concurDone ?? l.veevaDone) ? '是' : '否'},${amt}`;
+      }).join('\n');
+      const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Concur_拜訪對帳紀錄.csv`;
+      a.click();
+    }
+
+    function downloadSampleExcel() {
+      const sample = DEFAULT_DOCTORS.map(d => ({
+        醫院: d.hospital,
+        科別: d.dept,
+        醫師姓名: d.name,
+        級數: d.grade,
+        本月目標次數: d.target
+      }));
+      const ws = XLSX.utils.json_to_sheet(sample);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '客戶名單');
+      XLSX.writeFile(wb, '客戶名單範例.xlsx');
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        const lines = rows.map(r => {
+          const hospital = r['醫院'] || r['hospital'] || '';
+          const dept = r['科別'] || r['dept'] || '';
+          const name = r['醫師姓名'] || r['醫師名'] || r['name'] || '';
+          const grade = (r['級數'] || r['分級'] || r['grade'] || 'C').toString().toUpperCase();
+          const target = Number(r['本月目標次數'] || r['目標次數'] || r['target'] || 1);
+          return `${hospital},${dept},${name},${grade},${target}`;
+        });
+        document.getElementById('import-textarea').value = lines.join('\n');
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function importFromTextarea(append) {
+      const txt = document.getElementById('import-textarea').value.trim();
+      if (!txt) return alert('請先上傳 Excel 或貼上名單內容');
+      const parsed = txt.split(/\r?\n/).map(line => line.split(',')).filter(p => p.length >= 3 && p[0].trim()).map((p, idx) => ({
+        id: 'd_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+        hospital: p[0].trim(),
+        dept: (p[1] || '').trim(),
+        name: (p[2] || '').trim(),
+        grade: ((p[3] || 'C').trim().toUpperCase()),
+        target: Math.max(1, Number((p[4] || '1').trim()) || 1)
+      }));
+      if (!parsed.length) return alert('格式解析失敗，請確認欄位順序');
+      doctors = append ? doctors.concat(parsed) : parsed;
+      saveData();
+      populateHospitals();
+      autoSelectDoctors();
+      renderTodayStats();
+      alert(`已成功${append ? '附加' : '覆蓋匯入'} ${parsed.length} 位醫師！`);
+    }
+
+    function backupJson() {
+      const blob = new Blob([JSON.stringify({ doctors, logs, workDays }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `veeva_concur_backup_${todayStr()}.json`;
+      a.click();
+    }
+
+    function resetMonthlyLogs() {
+      if (confirm('確定要清空本月所有拜訪紀錄嗎？（客戶名單與工作天數設定會保留）')) {
+        logs = [];
+        saveData();
+        renderTodayStats();
+        renderRecommendations();
+        renderDashboard();
+        alert('已清空本月拜訪紀錄！');
+      }
+    }
+
+    // Init
+    document.getElementById('visit-date').value = todayStr();
+    populateHospitals();
+    renderTodayStats();
+    autoSelectDoctors();
+  </script></body></html>
