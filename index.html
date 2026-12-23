@@ -14,12 +14,12 @@
 <body class="bg-slate-50 text-slate-800 min-h-screen pb-20">
   <!-- Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between flex-wrap gap-2">
       <div>
         <h1 class="text-lg font-bold text-slate-900">Veeva & Concur 拜訪助手</h1>
         <p class="text-xs text-slate-500">單機離線版 · 資料自動儲存於瀏覽器</p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex gap-2 flex-wrap">
         <button onclick="switchTab('today')" id="nav-today" class="tab-btn active px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">今日拜訪</button>
         <button onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">進度儀表板</button>
         <button onclick="switchTab('export')" id="nav-export" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">對帳與匯出</button>
@@ -31,7 +31,6 @@
   <main class="max-w-4xl mx-auto px-4 py-5 space-y-5">
     <!-- TAB 1: 今日拜訪 -->
     <section id="tab-today" class="space-y-4">
-      <!-- 日均目標提示條 -->
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
         <div class="flex flex-wrap items-center gap-3">
           <span class="text-blue-900 font-semibold">本月目標進度：</span>
@@ -59,7 +58,6 @@
           </div>
         </div>
 
-        <!-- 醫院快速按鈕 -->
         <div>
           <p class="text-xs text-slate-500 mb-2">快速切換醫院：</p>
           <div id="hospital-quick-btns" class="flex flex-wrap gap-2"></div>
@@ -76,7 +74,7 @@
 
         <!-- 儲存與共同發票金額輸入列 -->
         <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+          <div class="flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex-wrap">
             <label for="shared-invoice-amount" class="text-xs font-semibold text-amber-900 whitespace-nowrap">發票總金額 (TWD)</label>
             <input type="number" id="shared-invoice-amount" min="0" step="1" placeholder="選填，同筆刷卡共用" class="w-36 bg-white border border-amber-300 rounded px-2.5 py-1 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400" />
             <span id="shared-split-preview" class="text-[11px] text-amber-800 whitespace-nowrap"></span>
@@ -88,7 +86,6 @@
 
     <!-- TAB 2: 進度儀表板 -->
     <section id="tab-dashboard" class="hidden space-y-4">
-      <!-- 工作天數與總 Call 數計算卡片 -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-bold text-slate-900">本月工作天數與 Call 數規劃</h2>
@@ -116,13 +113,11 @@
         </div>
       </div>
 
-      <!-- A/B/C Call Rate -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
         <h2 class="font-bold text-slate-900">A / B / C 級 Call Rate 進度</h2>
         <div id="grade-progress-container" class="space-y-3"></div>
       </div>
 
-      <!-- 各醫院未達標清單 -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-bold text-slate-900">醫師達成明細</h2>
@@ -141,7 +136,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="font-bold text-slate-900">拜訪紀錄對帳清單</h2>
-            <p class="text-xs text-slate-500 mt-0.5">勾選「已入 Concur」並可直接在旁邊補填或修改「發票金額」，同筆刷卡會自動標示均攤人數與金額。</p>
+            <p class="text-xs text-slate-500 mt-0.5">勾選「已入 Concur」並可直接在旁邊補填或修改「發票總金額」，同筆刷卡會自動標示均攤人數與金額。</p>
           </div>
           <div class="flex gap-2">
             <button onclick="exportConcurExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium">匯出 Excel (.xlsx)</button>
@@ -262,18 +257,7 @@
     function renderTodayStats() {
       const st = getCallStats();
       document.getElementById('today-summary-text').textContent =
-        `工作天 ${st.totalDays} 天（剩 ${st.leftDays} 天）｜總目標 ${st.totalTarget} 次（已做 ${st.totalDone} / 剩 ${st.totalLeft}）`;
-      document.getElementById('today-daily-pace').textContent =
-        `日均目標 ${st.dailyAvg.toFixed(1)} 位 ｜ 剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
-    }
-
-    function updateSplitPreview() {
-      const amtInput = document.getElementById('shared-invoice-amount');
-      const previewEl = document.getElementById('shared-split-preview');
-      const amt = parseFloat(amtInput.value);
-      const count = selectedDoctorIds.size;
-      if (!isNaN(amt) && amt > 0 && count > 0) {
-        previewEl.textContent = `均攤約 $${Math.round(amt / count).toLocaleString()} / 人`;
+        `工作天 ${st.totalDays} 天（剩 ${st.leftDays} 天）｜總目標 ${st.totalTarget} 次（已做 ${st.totalDone} / 剩 ${st.totalLeft}）`; document.getElementById('today-daily-pace').textContent = `日均目標 ${st.dailyAvg.toFixed(1)} 位 ｜ 剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`; }  function updateSplitPreview() { const amtInput = document.getElementById('shared-invoice-amount'); const previewEl = document.getElementById('shared-split-preview'); if (!amtInput \vert{}\vert{} !previewEl) return; const amt = parseFloat(amtInput.value); const count = selectedDoctorIds.size; if (!isNaN(amt) && amt > 0 && count > 0) { previewEl.textContent = `均攤約 $${Math.round(amt / count).toLocaleString()} / 人`;
       } else {
         previewEl.textContent = '';
       }
@@ -297,9 +281,14 @@
 
       const btns = document.getElementById('hospital-quick-btns');
       btns.innerHTML = hospitals.map(h => `
-        <button onclick="document.getElementById('visit-hospital').value='${h}'; autoSelectDoctors();"
+        <button type="button" onclick="selectHospitalQuick('${h.replace(/'/g, "\\'")}')"
           class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-medium transition">${h}</button>
       `).join('');
+    }
+
+    function selectHospitalQuick(h) {
+      document.getElementById('visit-hospital').value = h;
+      autoSelectDoctors();
     }
 
     function getSortedDoctorsForHospital(hospital) {
@@ -377,34 +366,8 @@
         return;
       }
       const rawAmt = document.getElementById('shared-invoice-amount').value.trim();
-      const invoiceAmount = rawAmt !== '' && !isNaN(Number(rawAmt)) ? Number(rawAmt) : null;
-      const groupId = invoiceAmount !== null ? `INV-${date.replace(/-/g, '')}-${Date.now().toString().slice(-4)}` : '';
-
-      let added = 0;
-      selectedDoctorIds.forEach(docId => {
-        const doc = doctors.find(d => d.id === docId);
-        if (!doc) return;
-        const dup = logs.some(l => l.date === date && l.doctorId === docId);
-        if (!dup) {
-          logs.push({
-            id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            date,
-            doctorId: doc.id,
-            hospital: doc.hospital,
-            name: doc.name,
-            grade: doc.grade,
-            concurDone: false,
-            invoiceAmount,
-            invoiceGroupId: groupId
-          });
-          added++;
-        }
-      });
-      document.getElementById('shared-invoice-amount').value = '';
-      saveData();
-      renderTodayStats();
-      renderRecommendations();
-      alert(`已成功儲存 ${added} 筆 ${date} 的拜訪紀錄！${invoiceAmount !== null ? `\n（已綁定發票總金額：TWD ${invoiceAmount.toLocaleString()}）` : ''}`);
+      const invoiceAmount = (rawAmt !== '' && !isNaN(Number(rawAmt))) ? Number(rawAmt) : null;
+      const groupId = invoiceAmount !== null ? `INV-${date.replace(/-/g, '')}-${Date.now().toString().slice(-4)}` : '';  let added = 0; selectedDoctorIds.forEach(docId => { const doc = doctors.find(d => d.id === docId); if (!doc) return; const dup = logs.some(l => l.date === date && l.doctorId === docId); if (!dup) { logs.push({ id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), date, doctorId: doc.id, hospital: doc.hospital, name: doc.name, grade: doc.grade, concurDone: false, invoiceAmount, invoiceGroupId: groupId }); added++; } }); document.getElementById('shared-invoice-amount').value = ''; saveData(); renderTodayStats(); renderRecommendations(); alert(`已成功儲存 ${added} 筆 ${date} 的拜訪紀錄！${invoiceAmount !== null ? `\n（已綁定發票總金額：TWD ${invoiceAmount.toLocaleString()}）` : ''}`);
     }
 
     function renderDashboard() {
@@ -413,8 +376,7 @@
       const st = getCallStats();
       document.getElementById('stat-total-target').textContent = st.totalTarget;
       document.getElementById('stat-total-done-left').textContent = `已完成 ${st.totalDone} / 剩餘 ${st.totalLeft}`;
-      document.getElementById('stat-daily-avg').textContent = `${st.dailyAvg.toFixed(1)} 位`;
-      document.getElementById('stat-daily-remain').textContent = `剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
+      document.getElementById('stat-daily-avg').textContent = `${st.dailyAvg.toFixed(1)} 位`; document.getElementById('stat-daily-remain').textContent = `剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
 
       const gradeBox = document.getElementById('grade-progress-container');
       gradeBox.innerHTML = ['A', 'B', 'C'].map(g => {
@@ -482,11 +444,12 @@
     function updateLogInvoiceAmount(logId, value) {
       const log = logs.find(l => l.id === logId);
       if (!log) return;
-      const trimmed = value.trim();
-      const newAmt = trimmed !== '' && !isNaN(Number(trimmed)) ? Number(trimmed) : null;
+      const trimmed = String(value).trim();
+      const newAmt = (trimmed !== '' && !isNaN(Number(trimmed))) ? Number(trimmed) : null;
       if (log.invoiceGroupId) {
-        // 同筆發票群組一起更新金額，確保一致
-        logs.filter(l => l.invoiceGroupId === log.invoiceGroupId).forEach(l => l.invoiceAmount = newAmt);
+        logs.filter(l => l.invoiceGroupId === log.invoiceGroupId).forEach(l => {
+          l.invoiceAmount = newAmt;
+        });
       } else {
         log.invoiceAmount = newAmt;
       }
@@ -532,159 +495,4 @@
               <th class="py-2 px-2 text-right">操作</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${sorted.map(l => {
-              const isDone = l.concurDone ?? l.veevaDone ?? false;
-              const amtVal = l.invoiceAmount != null ? l.invoiceAmount : '';
-              const gCount = l.invoiceGroupId ? (groupCounts[l.invoiceGroupId] || 1) : 1;
-              const splitInfo = (l.invoiceAmount != null && gCount > 1)
-                ? `<div class="text-[10px] text-amber-700 mt-0.5">同筆 ${gCount} 人（均攤 $${Math.round(l.invoiceAmount / gCount).toLocaleString()}）</div>`
-                : '';
-              return `
-              <tr class="${isDone ? 'bg-emerald-50/40 text-slate-500' : ''}">
-                <td class="py-2 px-2"><input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleConcurDone('${l.id}')" class="rounded text-emerald-600" /></td>
-                <td class="py-2 px-2">
-                  <input type="number" min="0" step="1" value="${amtVal}" placeholder="未填"
-                    onchange="updateLogInvoiceAmount('${l.id}', this.value)"
-                    class="w-24 border border-slate-200 rounded px-1.5 py-1 text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400" />
-                  ${splitInfo}
-                </td>
-                <td class="py-2 px-2">${l.date}</td>
-                <td class="py-2 px-2">${l.hospital}</td>
-                <td class="py-2 px-2 font-medium ${isDone ? 'line-through' : 'text-slate-900'}">${l.name}</td>
-                <td class="py-2 px-2">${l.grade}</td>
-                <td class="py-2 px-2 text-right"><button onclick="deleteLog('${l.id}')" class="text-red-500 hover:underline">刪除</button></td>
-              </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function exportConcurExcel() {
-      if (!logs.length) return alert('沒有可匯出的紀錄！');
-      const groupCounts = getGroupCounts();
-      const rows = logs.map(m => {
-        const gCount = m.invoiceGroupId ? (groupCounts[m.invoiceGroupId] || 1) : 1;
-        const amt = m.invoiceAmount != null ? m.invoiceAmount : '';
-        const splitAmt = m.invoiceAmount != null ? Math.round(m.invoiceAmount / gCount) : '';
-        return {
-          日期: m.date,
-          醫院: m.hospital,
-          醫師名: m.name,
-          級數: m.grade,
-          已入Concur: (m.concurDone ?? m.veevaDone) ? '是' : '否',
-          發票總金額: amt,
-          同筆人數: m.invoiceAmount != null ? gCount : '',
-          均攤金額: splitAmt,
-          發票群組ID: m.invoiceGroupId || ''
-        };
-      });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, '拜訪對帳清單');
-      XLSX.writeFile(wb, `Concur_對帳清單_${todayStr()}.xlsx`);
-    }
-
-    function exportVeevaCsv() {
-      if (!logs.length) return alert('尚無紀錄');
-      const groupCounts = getGroupCounts();
-      const header = '日期,醫院,醫師名,級數,已入Concur,發票總金額,同筆人數,均攤金額,發票群組ID\n';
-      const body = logs.map(l => {
-        const gCount = l.invoiceGroupId ? (groupCounts[l.invoiceGroupId] || 1) : 1;
-        const amt = l.invoiceAmount != null ? l.invoiceAmount : '';
-        const splitAmt = l.invoiceAmount != null ? Math.round(l.invoiceAmount / gCount) : '';
-        return `${l.date},${l.hospital},${l.name},${l.grade},${(l.concurDone ?? l.veevaDone) ? '是' : '否'},${amt},${l.invoiceAmount != null ? gCount : ''},${splitAmt},${l.invoiceGroupId || ''}`;
-      }).join('\n');
-      const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Concur_拜訪對帳紀錄.csv`;
-      a.click();
-    }
-
-    function downloadSampleExcel() {
-      const sample = DEFAULT_DOCTORS.map(d => ({
-        醫院: d.hospital,
-        科別: d.dept,
-        醫師姓名: d.name,
-        級數: d.grade,
-        本月目標次數: d.target
-      }));
-      const ws = XLSX.utils.json_to_sheet(sample);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, '客戶名單');
-      XLSX.writeFile(wb, '客戶名單範例.xlsx');
-    }
-
-    function handleExcelUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const data = new Uint8Array(e.target.result);
-        const wb = XLSX.read(data, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
-        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-        const lines = rows.map(r => {
-          const hospital = r['醫院'] || r['hospital'] || '';
-          const dept = r['科別'] || r['dept'] || '';
-          const name = r['醫師姓名'] || r['醫師名'] || r['name'] || '';
-          const grade = (r['級數'] || r['分級'] || r['grade'] || 'C').toString().toUpperCase();
-          const target = Number(r['本月目標次數'] || r['目標次數'] || r['target'] || 1);
-          return `${hospital},${dept},${name},${grade},${target}`;
-        });
-        document.getElementById('import-textarea').value = lines.join('\n');
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    function importFromTextarea(append) {
-      const txt = document.getElementById('import-textarea').value.trim();
-      if (!txt) return alert('請先上傳 Excel 或貼上名單內容');
-      const parsed = txt.split(/\r?\n/).map(line => line.split(',')).filter(p => p.length >= 3 && p[0].trim()).map((p, idx) => ({
-        id: 'd_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
-        hospital: p[0].trim(),
-        dept: (p[1] || '').trim(),
-        name: (p[2] || '').trim(),
-        grade: ((p[3] || 'C').trim().toUpperCase()),
-        target: Math.max(1, Number((p[4] || '1').trim()) || 1)
-      }));
-      if (!parsed.length) return alert('格式解析失敗，請確認欄位順序');
-      doctors = append ? doctors.concat(parsed) : parsed;
-      saveData();
-      populateHospitals();
-      autoSelectDoctors();
-      renderTodayStats();
-      alert(`已成功${append ? '附加' : '覆蓋匯入'} ${parsed.length} 位醫師！`);
-    }
-
-    function backupJson() {
-      const blob = new Blob([JSON.stringify({ doctors, logs, workDays }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `veeva_concur_backup_${todayStr()}.json`;
-      a.click();
-    }
-
-    function resetMonthlyLogs() {
-      if (confirm('確定要清空本月所有拜訪紀錄嗎？（客戶名單與工作天數設定會保留）')) {
-        logs = [];
-        saveData();
-        renderTodayStats();
-        renderRecommendations();
-        renderDashboard();
-        alert('已清空本月拜訪紀錄！');
-      }
-    }
-
-    // Init
-    document.getElementById('visit-date').value = todayStr();
-    document.getElementById('shared-invoice-amount').addEventListener('input', updateSplitPreview);
-    populateHospitals();
-    renderTodayStats();
-    autoSelectDoctors();
-  </script>
-</body>
-</html>
+          <tbody class="divide-y divide-slate-10
